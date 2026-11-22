@@ -34,6 +34,9 @@ const emptyForm = () => ({
   customerName: "",
   soldAt: localDateISO(),
   notes: "",
+  initialPaymentAmount: "0",
+  initialPaymentDate: localDateISO(),
+  initialPaymentNotes: "",
 });
 
 const money = (value) =>
@@ -58,6 +61,22 @@ function Sales() {
   const [actionError, setActionError] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [deletingSaleId, setDeletingSaleId] = useState(null);
+  const [paymentSale, setPaymentSale] = useState(null);
+  const [legacySale, setLegacySale] = useState(null);
+  const [legacyForm, setLegacyForm] = useState({
+    amount: "0",
+    paidAt: localDateISO(),
+    notes: "",
+  });
+  const [savingLegacy, setSavingLegacy] = useState(false);
+  const [legacyError, setLegacyError] = useState("");
+  const [paymentForm, setPaymentForm] = useState({
+    amount: "",
+    paidAt: localDateISO(),
+    notes: "",
+  });
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
   const [filterEntity, setFilterEntity] = useState("");
   const [filterProject, setFilterProject] = useState("");
   const [filterDateFrom, setFilterDateFrom] = useState("");
@@ -134,7 +153,7 @@ function Sales() {
     const { data, error } = await supabase
       .from("sales")
       .select(
-        `id, quantity, unit, sale_quantity, sale_unit, stock_quantity, stock_unit, product_name, pricing_method, unit_price, discount, total_amount, customer_name, sold_at, notes, entity_id, project_id, farm_entities:entity_id(label), farm_projects:project_id(name)`,
+        `id, quantity, unit, sale_quantity, sale_unit, stock_quantity, stock_unit, product_name, pricing_method, unit_price, discount, total_amount, customer_name, sold_at, notes, entity_id, project_id, payment_status, paid_amount, sale_payments(id, amount, paid_at, notes), farm_entities:entity_id(label), farm_projects:project_id(name)`,
       )
       .order("sold_at", { ascending: false })
       .order("created_at", { ascending: false });
@@ -153,14 +172,14 @@ function Sales() {
         supabase
           .from("farm_entities")
           .select(
-            "id, label, quantity, status, species_config:species_config_id(name)",
+            "id, label, quantity, status, tracking_mode, species_config:species_config_id(name)",
           )
           .order("label"),
         supabase.from("farm_projects").select("id, name").order("name"),
         supabase
           .from("sales")
           .select(
-            `id, quantity, unit, sale_quantity, sale_unit, stock_quantity, stock_unit, product_name, pricing_method, unit_price, discount, total_amount, customer_name, sold_at, notes, entity_id, project_id, farm_entities:entity_id(label), farm_projects:project_id(name)`,
+            `id, quantity, unit, sale_quantity, sale_unit, stock_quantity, stock_unit, product_name, pricing_method, unit_price, discount, total_amount, customer_name, sold_at, notes, entity_id, project_id, payment_status, paid_amount, sale_payments(id, amount, paid_at, notes), farm_entities:entity_id(label), farm_projects:project_id(name)`,
           )
           .order("sold_at", { ascending: false })
           .order("created_at", { ascending: false }),
@@ -224,19 +243,44 @@ function Sales() {
     const price = Number(form.unitPrice);
     const discount = Number(form.discount || 0);
     const derivedStockQuantity =
-      form.pricingMethod === "weight" && form.weightEntryMode === "average"
-        ? form.itemCount === ""
-          ? null
-          : Number(form.itemCount)
-        : form.stockQuantity === ""
-          ? null
-          : Number(form.stockQuantity);
+      selectedEntity?.tracking_mode === "individual"
+        ? 1
+        : form.pricingMethod === "weight" && form.weightEntryMode === "average"
+          ? form.itemCount === ""
+            ? null
+            : Number(form.itemCount)
+          : form.stockQuantity === ""
+            ? null
+            : Number(form.stockQuantity);
     if (!Number.isFinite(qty) || qty <= 0)
       return setSubmitError("Sale quantity must be greater than zero.");
+    if (
+      form.entityId &&
+      selectedEntity?.tracking_mode === "group" &&
+      (derivedStockQuantity === null || derivedStockQuantity <= 0)
+    ) {
+      return setSubmitError(
+        "Enter the number of animals/items being removed from this group. This is required for automatic stock deduction.",
+      );
+    }
+    if (
+      form.entityId &&
+      selectedEntity?.tracking_mode === "individual" &&
+      derivedStockQuantity !== 1
+    ) {
+      return setSubmitError(
+        "An individually tracked entity sale must represent exactly one entity.",
+      );
+    }
     if (!Number.isFinite(price) || price < 0)
       return setSubmitError("Unit price cannot be negative.");
     if (!Number.isFinite(discount) || discount < 0)
       return setSubmitError("Discount cannot be negative.");
+    const initialPayment = Number(form.initialPaymentAmount || 0);
+    if (!Number.isFinite(initialPayment) || initialPayment < 0)
+      return setSubmitError("Initial payment cannot be negative.");
+    if (initialPayment > formTotal)
+      return setSubmitError("Initial payment cannot exceed the sale total.");
     if (
       derivedStockQuantity !== null &&
       (!Number.isFinite(derivedStockQuantity) || derivedStockQuantity < 0)
@@ -261,7 +305,7 @@ function Sales() {
       return setSubmitError("Enter the actual total weight.");
 
     setSubmitting(true);
-    const { error } = await supabase.rpc("record_sale", {
+    const { data: saleId, error } = await supabase.rpc("record_sale", {
       p_entity_id: form.entityId || null,
       p_quantity: qty,
       p_unit: form.saleUnit.trim(),
@@ -278,11 +322,38 @@ function Sales() {
       p_sale_quantity: qty,
       p_sale_unit: form.saleUnit.trim(),
     });
-    setSubmitting(false);
+
     if (error) {
+      setSubmitting(false);
       setSubmitError(error.message);
       return;
     }
+
+    // Record the initial receipt separately so the sale RPC remains
+    // compatible with the deployed database function.
+    if (initialPayment > 0) {
+      const { error: paymentError } = await supabase.rpc(
+        "record_sale_payment",
+        {
+          p_sale_id: saleId,
+          p_amount: initialPayment,
+          p_paid_at: form.initialPaymentDate || form.soldAt,
+          p_notes: form.initialPaymentNotes.trim() || null,
+        },
+      );
+
+      if (paymentError) {
+        setSubmitting(false);
+        setForm(emptyForm());
+        setSubmitError(
+          `The sale was recorded, but its initial payment could not be saved: ${paymentError.message} Please record the payment from Sales history.`,
+        );
+        await loadSales();
+        return;
+      }
+    }
+
+    setSubmitting(false);
     setForm(emptyForm());
     setSubmitted(true);
     await loadSales();
@@ -317,8 +388,30 @@ function Sales() {
       editingSale.stock_quantity === ""
         ? null
         : Number(editingSale.stock_quantity);
+    const editingEntity = entities.find(
+      (entity) => entity.id === editingSale.entity_id,
+    );
     if (!editingSale.entity_id && !editingSale.project_id)
       return setActionError("Select a project when no entity is selected.");
+    if (
+      editingSale.entity_id &&
+      editingEntity?.tracking_mode === "group" &&
+      (stockQty === null || stockQty <= 0)
+    ) {
+      return setActionError(
+        "Enter the stock quantity to deduct for this group sale.",
+      );
+    }
+    if (
+      editingSale.entity_id &&
+      editingEntity?.tracking_mode === "individual" &&
+      stockQty !== null &&
+      stockQty !== 1
+    ) {
+      return setActionError(
+        "An individually tracked entity sale must represent exactly one entity.",
+      );
+    }
     if (!editingSale.product_name.trim())
       return setActionError("Product name is required.");
     if (!editingSale.sale_unit.trim())
@@ -346,7 +439,8 @@ function Sales() {
       p_entity_id: editingSale.entity_id || null,
       p_project_id: editingSale.project_id || null,
       p_product_name: editingSale.product_name.trim(),
-      p_stock_quantity: stockQty,
+      p_stock_quantity:
+        editingEntity?.tracking_mode === "individual" ? 1 : stockQty,
       p_stock_unit: editingSale.stock_unit.trim() || null,
       p_pricing_method: editingSale.pricing_method,
       p_sale_quantity: qty,
@@ -361,7 +455,7 @@ function Sales() {
   async function handleDeleteSale(saleId) {
     if (
       !window.confirm(
-        "Delete this sale? Its linked Finance income transaction will also be removed.",
+        "Delete this sale? Its linked payment records and Finance income transactions will also be removed.",
       )
     )
       return;
@@ -370,6 +464,102 @@ function Sales() {
     const { error } = await supabase.rpc("delete_sale", { p_sale_id: saleId });
     setDeletingSaleId(null);
     if (error) return setActionError(error.message);
+    await loadSales();
+  }
+
+  function openLegacyInitialization(sale) {
+    setLegacyError("");
+    setLegacyForm({
+      amount: "0",
+      paidAt: sale.sold_at || localDateISO(),
+      notes: "Legacy sale payment history initialized",
+    });
+    setLegacySale(sale);
+  }
+
+  async function handleInitializeLegacySale(event) {
+    event.preventDefault();
+    if (!legacySale) return;
+
+    const amount = Number(legacyForm.amount);
+    const total = Number(legacySale.total_amount || 0);
+
+    if (!Number.isFinite(amount) || amount < 0) {
+      setLegacyError("Received amount cannot be negative.");
+      return;
+    }
+    if (amount > total) {
+      setLegacyError(
+        `Received amount cannot exceed the sale total of ${money(total)}.`,
+      );
+      return;
+    }
+
+    setSavingLegacy(true);
+    setLegacyError("");
+    const { error } = await supabase.rpc("initialize_legacy_sale_payment", {
+      p_sale_id: legacySale.id,
+      p_received_amount: amount,
+      p_paid_at: legacyForm.paidAt,
+      p_notes: legacyForm.notes.trim() || null,
+    });
+    setSavingLegacy(false);
+
+    if (error) {
+      setLegacyError(error.message);
+      return;
+    }
+
+    setLegacySale(null);
+    await loadSales();
+  }
+
+  function openPayment(sale) {
+    setPaymentError("");
+    setPaymentForm({
+      amount: "",
+      paidAt: localDateISO(),
+      notes: "",
+    });
+    setPaymentSale(sale);
+  }
+
+  async function handleRecordPayment(event) {
+    event.preventDefault();
+    if (!paymentSale) return;
+
+    const amount = Number(paymentForm.amount);
+    const outstanding =
+      Number(paymentSale.total_amount || 0) -
+      Number(paymentSale.paid_amount || 0);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setPaymentError("Enter a payment amount greater than zero.");
+      return;
+    }
+    if (amount > outstanding) {
+      setPaymentError(
+        `Payment cannot exceed the outstanding balance of ${money(outstanding)}.`,
+      );
+      return;
+    }
+
+    setSavingPayment(true);
+    setPaymentError("");
+    const { error } = await supabase.rpc("record_sale_payment", {
+      p_sale_id: paymentSale.id,
+      p_amount: amount,
+      p_paid_at: paymentForm.paidAt,
+      p_notes: paymentForm.notes.trim() || null,
+    });
+    setSavingPayment(false);
+
+    if (error) {
+      setPaymentError(error.message);
+      return;
+    }
+
+    setPaymentSale(null);
     await loadSales();
   }
 
@@ -400,7 +590,7 @@ function Sales() {
     : 0;
 
   return (
-    <div className="space-y-8">
+    <div className="w-full min-w-0 max-w-full space-y-8">
       <section className="border-b border-border/60 pb-7">
         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
           <ShoppingCart className="size-4 text-primary" /> Farm operations
@@ -415,13 +605,13 @@ function Sales() {
       </section>
 
       {canEdit && (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="w-full min-w-0 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Sale source</CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+            <CardContent className="grid gap-4 grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3">
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                 Farm entity (optional)
                 <select
                   value={form.entityId}
@@ -432,7 +622,7 @@ function Sales() {
                     if (entity && !form.productName)
                       updateForm("productName", entity.label);
                   }}
-                  className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                  className="h-10 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-3 text-sm"
                 >
                   <option value="">No entity / project-level sale</option>
                   {entities
@@ -445,12 +635,12 @@ function Sales() {
                     ))}
                 </select>
               </label>
-              <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                 Farm project
                 <select
                   value={form.projectId}
                   onChange={(e) => updateForm("projectId", e.target.value)}
-                  className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                  className="h-10 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-3 text-sm"
                 >
                   <option value="">
                     {form.entityId
@@ -464,9 +654,10 @@ function Sales() {
                   ))}
                 </select>
               </label>
-              <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                 Product / item name
                 <Input
+                  className="w-full min-w-0"
                   value={form.productName}
                   onChange={(e) => updateForm("productName", e.target.value)}
                   placeholder={
@@ -484,15 +675,15 @@ function Sales() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3">
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                   Pricing method
                   <select
                     value={form.pricingMethod}
                     onChange={(e) =>
                       updateForm("pricingMethod", e.target.value)
                     }
-                    className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                    className="h-10 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
                     <option value="quantity">By quantity</option>
                     <option value="weight">By weight</option>
@@ -501,14 +692,14 @@ function Sales() {
                 </label>
                 {form.pricingMethod === "weight" ? (
                   <>
-                    <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                       Weight entry method
                       <select
                         value={form.weightEntryMode}
                         onChange={(e) =>
                           updateForm("weightEntryMode", e.target.value)
                         }
-                        className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                        className="h-10 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-3 text-sm"
                       >
                         <option value="average">
                           Calculate from average weight
@@ -516,7 +707,7 @@ function Sales() {
                         <option value="total">Enter actual total weight</option>
                       </select>
                     </label>
-                    <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                       Sale unit
                       <Input
                         value={form.saleUnit}
@@ -526,7 +717,7 @@ function Sales() {
                     </label>
                     {form.weightEntryMode === "average" ? (
                       <>
-                        <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                           Number of items sold
                           <Input
                             type="number"
@@ -540,7 +731,7 @@ function Sales() {
                             placeholder="e.g. 2"
                           />
                         </label>
-                        <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                           Average weight per item ({form.saleUnit || "kg"})
                           <Input
                             type="number"
@@ -556,7 +747,7 @@ function Sales() {
                       </>
                     ) : (
                       <>
-                        <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                           Actual total weight ({form.saleUnit || "kg"})
                           <Input
                             type="number"
@@ -569,8 +760,8 @@ function Sales() {
                             placeholder="e.g. 5"
                           />
                         </label>
-                        <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
-                          Number of items sold (optional)
+                        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                          Number of items sold
                           <Input
                             type="number"
                             min="0"
@@ -579,7 +770,7 @@ function Sales() {
                             onChange={(e) =>
                               updateForm("stockQuantity", e.target.value)
                             }
-                            placeholder="e.g. 2 birds"
+                            placeholder="e.g. 2"
                           />
                         </label>
                       </>
@@ -587,7 +778,7 @@ function Sales() {
                   </>
                 ) : (
                   <>
-                    <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                       Sale quantity
                       <Input
                         type="number"
@@ -600,7 +791,7 @@ function Sales() {
                         placeholder="e.g. 30"
                       />
                     </label>
-                    <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                       Sale unit
                       <Input
                         value={form.saleUnit}
@@ -608,8 +799,8 @@ function Sales() {
                         placeholder="e.g. egg, piece, dozen"
                       />
                     </label>
-                    <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
-                      Source stock quantity (optional)
+                    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                      Stock quantity to deduct
                       <Input
                         type="number"
                         min="0"
@@ -623,7 +814,7 @@ function Sales() {
                     </label>
                   </>
                 )}
-                <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                   Source stock unit (optional)
                   <Input
                     value={form.stockUnit}
@@ -631,7 +822,7 @@ function Sales() {
                     placeholder="e.g. bird, plant, bag"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                   Unit price (৳ per{" "}
                   {form.pricingMethod === "weight"
                     ? form.saleUnit || "kg"
@@ -646,7 +837,7 @@ function Sales() {
                     placeholder="160.00"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                   Discount (৳)
                   <Input
                     type="number"
@@ -699,10 +890,36 @@ function Sales() {
                   </div>
                 </div>
               )}
-              <p className="text-xs text-muted-foreground">
-                Source stock quantity is recorded for reference only. Recording
-                a sale does not automatically deduct stock.
-              </p>
+              {form.entityId && selectedEntity?.tracking_mode === "group" && (
+                <p className="text-xs text-muted-foreground">
+                  Required for this group: this quantity will be deducted from
+                  the entity's current stock when the sale is recorded.
+                </p>
+              )}
+              {form.entityId &&
+                selectedEntity?.tracking_mode === "individual" && (
+                  <p className="text-xs text-muted-foreground">
+                    This entity is tracked individually. Recording its sale will
+                    mark the entity as sold.
+                  </p>
+                )}
+              {form.entityId && selectedEntity?.tracking_mode === "area" && (
+                <p className="text-xs text-muted-foreground">
+                  Area-tracked entities do not have count-based stock
+                  deductions.
+                </p>
+              )}
+              {!form.entityId && (
+                <p className="text-xs text-muted-foreground">
+                  Project-only sales do not change an entity's stock.
+                </p>
+              )}
+              {form.entityId && !selectedEntity?.tracking_mode && (
+                <p className="text-xs text-muted-foreground">
+                  Select a tracked entity to apply its stock movement
+                  automatically.
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -712,8 +929,8 @@ function Sales() {
                 Customer & sale details
               </CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+            <CardContent className="grid gap-4 grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3">
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                 Sale date
                 <div className="relative">
                   <CalendarDays className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -725,7 +942,7 @@ function Sales() {
                   />
                 </div>
               </label>
-              <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                 Customer (optional)
                 <Input
                   value={form.customerName}
@@ -733,12 +950,46 @@ function Sales() {
                   placeholder="Customer name"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                 Notes (optional)
                 <Input
                   value={form.notes}
                   onChange={(e) => updateForm("notes", e.target.value)}
                   placeholder="Additional details"
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                Received now (৳)
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  max={formTotal}
+                  value={form.initialPaymentAmount}
+                  onChange={(e) =>
+                    updateForm("initialPaymentAmount", e.target.value)
+                  }
+                  placeholder="0.00"
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                Payment date
+                <Input
+                  type="date"
+                  value={form.initialPaymentDate}
+                  onChange={(e) =>
+                    updateForm("initialPaymentDate", e.target.value)
+                  }
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
+                Payment note (optional)
+                <Input
+                  value={form.initialPaymentNotes}
+                  onChange={(e) =>
+                    updateForm("initialPaymentNotes", e.target.value)
+                  }
+                  placeholder="Cash, bKash, advance, etc."
                 />
               </label>
             </CardContent>
@@ -756,6 +1007,23 @@ function Sales() {
                 <p className="text-xs text-muted-foreground">
                   Sale quantity × unit price − discount
                 </p>
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                  <span>
+                    Received:{" "}
+                    <strong>{money(form.initialPaymentAmount)}</strong>
+                  </span>
+                  <span>
+                    Due:{" "}
+                    <strong>
+                      {money(
+                        Math.max(
+                          formTotal - Number(form.initialPaymentAmount || 0),
+                          0,
+                        ),
+                      )}
+                    </strong>
+                  </span>
+                </div>
               </div>
               <Button type="submit" disabled={submitting}>
                 {submitting ? "Recording…" : "Record sale"}
@@ -822,7 +1090,7 @@ function Sales() {
               <select
                 value={filterEntity}
                 onChange={(e) => setFilterEntity(e.target.value)}
-                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                className="h-10 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-3 text-sm"
               >
                 <option value="">All entities</option>
                 {entities.map((entity) => (
@@ -837,7 +1105,7 @@ function Sales() {
               <select
                 value={filterProject}
                 onChange={(e) => setFilterProject(e.target.value)}
-                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                className="h-10 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-3 text-sm"
               >
                 <option value="">All projects</option>
                 {projects.map((project) => (
@@ -904,6 +1172,7 @@ function Sales() {
                     <th className="px-3 py-3 font-medium">Stock qty.</th>
                     <th className="px-3 py-3 font-medium">Unit price</th>
                     <th className="px-3 py-3 font-medium">Total</th>
+                    <th className="px-3 py-3 font-medium">Payment</th>
                     <th className="px-3 py-3 font-medium">Customer</th>
                     <th className="px-3 py-3 text-right font-medium">
                       Actions
@@ -947,11 +1216,107 @@ function Sales() {
                       <td className="whitespace-nowrap px-3 py-3 font-medium">
                         {money(sale.total_amount)}
                       </td>
+                      <td className="px-3 py-3">
+                        {(() => {
+                          const status = sale.payment_status || "legacy";
+                          const paid = Number(sale.paid_amount || 0);
+                          const due = Math.max(
+                            Number(sale.total_amount || 0) - paid,
+                            0,
+                          );
+                          const label =
+                            {
+                              legacy: "Legacy",
+                              due: "Due",
+                              partially_paid: "Partially paid",
+                              paid: "Paid",
+                            }[status] || status;
+                          return (
+                            <div className="min-w-[150px] space-y-1">
+                              <span
+                                className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
+                                  status === "paid"
+                                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                                    : status === "legacy"
+                                      ? "bg-muted text-muted-foreground"
+                                      : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                                }`}
+                              >
+                                {label}
+                              </span>
+                              {status !== "legacy" ? (
+                                <>
+                                  <div className="text-xs text-muted-foreground">
+                                    Received: {money(paid)}
+                                  </div>
+                                  <div className="text-xs text-muted-foreground">
+                                    Due: {money(due)}
+                                  </div>
+                                  {Array.isArray(sale.sale_payments) &&
+                                    sale.sale_payments.length > 0 && (
+                                      <details className="pt-1 text-xs">
+                                        <summary className="cursor-pointer text-primary">
+                                          {sale.sale_payments.length} payment(s)
+                                        </summary>
+                                        <div className="mt-2 space-y-1">
+                                          {[...sale.sale_payments]
+                                            .sort((a, b) =>
+                                              String(a.paid_at).localeCompare(
+                                                String(b.paid_at),
+                                              ),
+                                            )
+                                            .map((payment) => (
+                                              <div
+                                                key={payment.id}
+                                                className="border-l-2 border-border pl-2"
+                                              >
+                                                <div>
+                                                  {payment.paid_at}:{" "}
+                                                  {money(payment.amount)}
+                                                </div>
+                                                {payment.notes && (
+                                                  <div className="text-muted-foreground">
+                                                    {payment.notes}
+                                                  </div>
+                                                )}
+                                              </div>
+                                            ))}
+                                        </div>
+                                      </details>
+                                    )}
+                                </>
+                              ) : (
+                                <div className="text-xs text-muted-foreground">
+                                  Historical payment unknown
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </td>
                       <td className="px-3 py-3">{sale.customer_name || "—"}</td>
                       <td className="px-3 py-3">
                         <div className="flex justify-end gap-2">
                           {canEdit && (
                             <>
+                              {(sale.payment_status || "legacy") ===
+                              "legacy" ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openLegacyInitialization(sale)}
+                                >
+                                  Enable payment tracking
+                                </Button>
+                              ) : sale.payment_status !== "paid" ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openPayment(sale)}
+                                >
+                                  Record payment
+                                </Button>
+                              ) : null}
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -983,6 +1348,231 @@ function Sales() {
           )}
         </CardContent>
       </Card>
+
+      {canEdit && (
+        <Dialog
+          open={Boolean(legacySale)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setLegacySale(null);
+              setLegacyError("");
+            }
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Enable payment tracking for legacy sale</DialogTitle>
+            </DialogHeader>
+            {legacySale && (
+              <form onSubmit={handleInitializeLegacySale} className="space-y-4">
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                  <div className="font-medium">
+                    {legacySale.product_name ||
+                      legacySale.farm_entities?.label ||
+                      "Farm product"}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    Sale date: {legacySale.sold_at}
+                  </div>
+                  <div className="mt-2">
+                    Sale total:{" "}
+                    <strong>{money(legacySale.total_amount)}</strong>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    This records historical payment information only. It will
+                    not create another Finance income entry.
+                  </p>
+                </div>
+                <label className="flex flex-col gap-1.5 text-sm">
+                  Amount already received (৳)
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    max={Number(legacySale.total_amount || 0)}
+                    value={legacyForm.amount}
+                    onChange={(e) =>
+                      setLegacyForm((current) => ({
+                        ...current,
+                        amount: e.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-sm">
+                  Date received
+                  <Input
+                    type="date"
+                    value={legacyForm.paidAt}
+                    onChange={(e) =>
+                      setLegacyForm((current) => ({
+                        ...current,
+                        paidAt: e.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-sm">
+                  Notes (optional)
+                  <Input
+                    value={legacyForm.notes}
+                    onChange={(e) =>
+                      setLegacyForm((current) => ({
+                        ...current,
+                        notes: e.target.value,
+                      }))
+                    }
+                    placeholder="Historical payment details or test note"
+                  />
+                </label>
+                {legacyError && (
+                  <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    {legacyError}
+                  </div>
+                )}
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setLegacySale(null)}
+                    disabled={savingLegacy}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={savingLegacy}>
+                    {savingLegacy ? "Saving…" : "Enable tracking"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {canEdit && (
+        <Dialog
+          open={Boolean(paymentSale)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setPaymentSale(null);
+              setPaymentError("");
+            }
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Record payment</DialogTitle>
+            </DialogHeader>
+            {paymentSale && (
+              <form onSubmit={handleRecordPayment} className="space-y-4">
+                <div className="rounded-lg bg-muted/50 p-3 text-sm">
+                  <div className="font-medium">
+                    {paymentSale.product_name ||
+                      paymentSale.farm_entities?.label ||
+                      "Farm product"}
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <div>
+                      <div className="text-xs text-muted-foreground">
+                        Sale total
+                      </div>
+                      <div className="font-semibold">
+                        {money(paymentSale.total_amount)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-muted-foreground">
+                        Already received
+                      </div>
+                      <div className="font-semibold">
+                        {money(paymentSale.paid_amount)}
+                      </div>
+                    </div>
+                    <div className="col-span-2">
+                      <div className="text-xs text-muted-foreground">
+                        Outstanding balance
+                      </div>
+                      <div className="text-lg font-semibold">
+                        {money(
+                          Number(paymentSale.total_amount || 0) -
+                            Number(paymentSale.paid_amount || 0),
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <label className="flex flex-col gap-1.5 text-sm">
+                  Payment amount (৳)
+                  <Input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    max={Math.max(
+                      Number(paymentSale.total_amount || 0) -
+                        Number(paymentSale.paid_amount || 0),
+                      0,
+                    )}
+                    value={paymentForm.amount}
+                    onChange={(e) =>
+                      setPaymentForm((current) => ({
+                        ...current,
+                        amount: e.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-sm">
+                  Payment date
+                  <Input
+                    type="date"
+                    value={paymentForm.paidAt}
+                    onChange={(e) =>
+                      setPaymentForm((current) => ({
+                        ...current,
+                        paidAt: e.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-sm">
+                  Notes (optional)
+                  <Input
+                    value={paymentForm.notes}
+                    onChange={(e) =>
+                      setPaymentForm((current) => ({
+                        ...current,
+                        notes: e.target.value,
+                      }))
+                    }
+                    placeholder="Cash, bKash, bank transfer, etc."
+                  />
+                </label>
+                {paymentError && (
+                  <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    {paymentError}
+                  </div>
+                )}
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setPaymentSale(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={savingPayment}>
+                    {savingPayment ? "Saving…" : "Save payment"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
 
       {canEdit && (
         <Dialog

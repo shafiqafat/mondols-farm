@@ -3,9 +3,7 @@ import { supabase } from "../lib/supabaseClient";
 import { localDateISO } from "../lib/localDate";
 import { useAuth } from "../hooks/useAuth";
 import { canWrite } from "../lib/permissions";
-import {
-  splitByPercent
-} from "../engines/financeEngine";
+import { splitByPercent } from "../engines/financeEngine";
 import {
   CircleDollarSign,
   Receipt,
@@ -40,10 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
-import {
-  Card,
-  CardContent,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 
 const todayISO = localDateISO;
 
@@ -53,6 +48,8 @@ function Finance() {
 
   const [projects, setProjects] = useState([]);
   const [transactions, setTransactions] = useState([]);
+  const [paymentTrackedSales, setPaymentTrackedSales] = useState([]);
+  const [salePaymentRows, setSalePaymentRows] = useState([]);
   const [entities, setEntities] = useState([]);
   const [projectEntityHistory, setProjectEntityHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -89,31 +86,47 @@ function Finance() {
     setLoading(true);
     setLoadError("");
 
-    const [projectsRes, txnRes, entitiesRes, projectEntityHistoryRes] =
-      await Promise.all([
-        supabase.from("farm_projects").select("*").order("name"),
+    const [
+      projectsRes,
+      txnRes,
+      entitiesRes,
+      projectEntityHistoryRes,
+      trackedSalesRes,
+      salePaymentsRes,
+    ] = await Promise.all([
+      supabase.from("farm_projects").select("*").order("name"),
 
-        supabase
-          .from("finance_transactions")
-          .select("*")
-          .order("occurred_at", { ascending: false }),
+      supabase
+        .from("finance_transactions")
+        .select("*")
+        .order("occurred_at", { ascending: false }),
 
-        supabase
-          .from("farm_entities")
-          .select(
-            "id, label, project_id, species_config:species_config_id(name)",
-          )
-          .order("label"),
+      supabase
+        .from("farm_entities")
+        .select("id, label, project_id, species_config:species_config_id(name)")
+        .order("label"),
 
-        supabase
-          .from("farm_project_entities")
-          .select("project_id, entity_id, started_at, ended_at"),
-      ]);
+      supabase
+        .from("farm_project_entities")
+        .select("project_id, entity_id, started_at, ended_at"),
+
+      supabase
+        .from("sales")
+        .select("id, payment_status, project_id, entity_id, product_name")
+        .in("payment_status", ["due", "partially_paid", "paid"]),
+
+      supabase
+        .from("sale_payments")
+        .select("id, sale_id, amount, paid_at, notes, finance_transaction_id")
+        .order("paid_at", { ascending: false }),
+    ]);
     const loadErrorResult =
       projectsRes.error ||
       txnRes.error ||
       entitiesRes.error ||
-      projectEntityHistoryRes.error;
+      projectEntityHistoryRes.error ||
+      trackedSalesRes.error ||
+      salePaymentsRes.error;
 
     if (loadErrorResult) {
       setLoadError(loadErrorResult.message);
@@ -125,6 +138,8 @@ function Finance() {
     setTransactions(txnRes.data ?? []);
     setEntities(entitiesRes.data ?? []);
     setProjectEntityHistory(projectEntityHistoryRes.data ?? []);
+    setPaymentTrackedSales(trackedSalesRes.data ?? []);
+    setSalePaymentRows(salePaymentsRes.data ?? []);
 
     setLoading(false);
   }
@@ -412,6 +427,39 @@ function Finance() {
     (project) => project.status === "active",
   );
 
+  // For initialized sales, replace the original gross-sale Finance row with
+  // the actual payment ledger entries. Legacy sales retain their old rows.
+  const trackedSalesById = new Map(
+    paymentTrackedSales.map((sale) => [sale.id, sale]),
+  );
+  const financeTransactions = [
+    ...transactions.filter(
+      (transaction) =>
+        !transaction.sale_id || !trackedSalesById.has(transaction.sale_id),
+    ),
+    ...salePaymentRows
+      .filter((payment) => trackedSalesById.has(payment.sale_id))
+      .map((payment) => {
+        const sale = trackedSalesById.get(payment.sale_id);
+        return {
+          id: `sale-payment-${payment.id}`,
+          type: "income",
+          amount: payment.amount,
+          category: payment.finance_transaction_id
+            ? "Sale Payment"
+            : "Historical Sale Payment",
+          project_id: sale.project_id,
+          entity_id: sale.entity_id,
+          occurred_at: payment.paid_at,
+          notes: payment.notes || sale.product_name || "Sale payment",
+          sale_id: payment.sale_id,
+          is_sale_payment: true,
+        };
+      }),
+  ].sort((a, b) =>
+    String(b.occurred_at || "").localeCompare(String(a.occurred_at || "")),
+  );
+
   const transactionEntities = txn.projectId
     ? entities.filter((entity) =>
         isEntityAssignedToProject(entity.id, txn.projectId),
@@ -429,23 +477,23 @@ function Finance() {
       )
     : [];
 
-  const totalIncome = transactions
+  const totalIncome = financeTransactions
     .filter((transaction) => transaction.type === "income")
     .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0);
 
-  const totalExpenses = transactions
+  const totalExpenses = financeTransactions
     .filter((transaction) => transaction.type === "expense")
     .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0);
 
-  const totalAssetPurchases = transactions
+  const totalAssetPurchases = financeTransactions
     .filter((transaction) => transaction.type === "asset")
     .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0);
 
   const netCashFlow = totalIncome - totalExpenses - totalAssetPurchases;
 
-  const transactionCount = transactions.length;
+  const transactionCount = financeTransactions.length;
 
-  const monthlyFinance = transactions.reduce((acc, transaction) => {
+  const monthlyFinance = financeTransactions.reduce((acc, transaction) => {
     const month = transaction.occurred_at?.slice(0, 7);
 
     if (!month) return acc;
@@ -502,7 +550,7 @@ function Finance() {
       color: "var(--color-earth)",
     },
   };
-  const unassignedTransactions = transactions.filter(
+  const unassignedTransactions = financeTransactions.filter(
     (transaction) => !transaction.project_id,
   );
 
@@ -1022,7 +1070,7 @@ function Finance() {
 
         <Card className="overflow-hidden border-border/70 bg-card shadow-sm">
           <CardContent className="p-0">
-            {transactions.length === 0 ? (
+            {financeTransactions.length === 0 ? (
               <div className="p-6 text-sm text-muted-foreground">
                 No transactions recorded yet.
               </div>
@@ -1031,7 +1079,7 @@ function Finance() {
                 ref={transactionsListRef}
                 className="divide-y divide-border/60"
               >
-                {transactions.map((t, index) => (
+                {financeTransactions.map((t, index) => (
                   <div
                     key={t.id}
                     className={`finance-transaction-row flex flex-col gap-4 p-5 transition-colors hover:bg-muted/30 sm:flex-row sm:items-start sm:justify-between ${
@@ -1109,7 +1157,7 @@ function Finance() {
 
                       {t.sale_id ? (
                         <Badge variant="secondary" className="font-normal">
-                          From sale
+                          {t.is_sale_payment ? "Sale payment" : "From sale"}
                         </Badge>
                       ) : canEdit ? (
                         <div className="flex items-center gap-1">

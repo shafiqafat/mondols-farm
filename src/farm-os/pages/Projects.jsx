@@ -12,12 +12,12 @@ function Projects() {
   const navigate = useNavigate();
 
   const [projects, setProjects] = useState([]);
-const [projectEntityCounts, setProjectEntityCounts] = useState({});
-const [loading, setLoading] = useState(true);
-const [pageError, setPageError] = useState("");
+  const [projectEntityCounts, setProjectEntityCounts] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState("");
 
-const [search, setSearch] = useState("");
-const [statusFilter, setStatusFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   useEffect(() => {
     let cancelled = false;
@@ -31,8 +31,7 @@ const [statusFilter, setStatusFilter] = useState("all");
 
         supabase
           .from("farm_project_entities")
-          .select("project_id, entity_id")
-          .is("ended_at", null),
+          .select("project_id, entity_id, ended_at"),
       ]);
 
       if (cancelled) return;
@@ -51,13 +50,31 @@ const [statusFilter, setStatusFilter] = useState("all");
         return;
       }
 
-      const counts = {};
+      const projectStatusById = new Map(
+        (projectsResult.data ?? []).map((project) => [
+          project.id,
+          project.status,
+        ]),
+      );
+      const entitySets = {};
 
       for (const assignment of assignmentsResult.data ?? []) {
-        counts[assignment.project_id] =
-          (counts[assignment.project_id] ?? 0) + 1;
+        const isActiveProject =
+          projectStatusById.get(assignment.project_id) === "active";
+        if (isActiveProject && assignment.ended_at !== null) continue;
+
+        if (!entitySets[assignment.project_id]) {
+          entitySets[assignment.project_id] = new Set();
+        }
+        entitySets[assignment.project_id].add(assignment.entity_id);
       }
 
+      const counts = Object.fromEntries(
+        Object.entries(entitySets).map(([projectId, entityIds]) => [
+          projectId,
+          entityIds.size,
+        ]),
+      );
       setProjectEntityCounts(counts);
 
       if (cancelled) return;

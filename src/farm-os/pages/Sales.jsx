@@ -606,11 +606,11 @@ function Sales() {
 
       {canEdit && (
         <form onSubmit={handleSubmit} className="w-full min-w-0 space-y-4">
-          <Card>
-            <CardHeader>
+          <Card className="w-full min-w-0">
+            <CardHeader className="min-w-0">
               <CardTitle className="text-base">Sale source</CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-4 grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3">
+            <CardContent className="grid w-full min-w-0 grid-cols-1 gap-4">
               <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                 Farm entity (optional)
                 <select
@@ -668,14 +668,14 @@ function Sales() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
+          <Card className="w-full min-w-0">
+            <CardHeader className="min-w-0">
               <CardTitle className="text-base">
                 Sale measurement & pricing
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3">
+              <div className="grid w-full min-w-0 grid-cols-1 gap-4">
                 <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                   Pricing method
                   <select
@@ -929,7 +929,7 @@ function Sales() {
                 Customer & sale details
               </CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-4 grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3">
+            <CardContent className="grid w-full min-w-0 grid-cols-1 gap-4">
               <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                 Sale date
                 <div className="relative">
@@ -1043,7 +1043,7 @@ function Sales() {
         </form>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="pt-6">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -1079,7 +1079,7 @@ function Sales() {
           {actionError}
         </div>
       )}
-      <Card>
+      <Card className="w-full min-w-0">
         <CardHeader>
           <CardTitle className="text-base">Sales history</CardTitle>
         </CardHeader>
@@ -1158,192 +1158,377 @@ function Sales() {
               No sales match the selected filters.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="w-full min-w-0 max-w-full">
               <p className="mb-3 text-xs text-muted-foreground">
                 Showing {filteredSales.length} of {sales.length} sales
               </p>
-              <table className="w-full min-w-[950px] text-sm">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground">
-                    <th className="px-3 py-3 font-medium">Date</th>
-                    <th className="px-3 py-3 font-medium">Product</th>
-                    <th className="px-3 py-3 font-medium">Entity / Project</th>
-                    <th className="px-3 py-3 font-medium">Sale quantity</th>
-                    <th className="px-3 py-3 font-medium">Stock qty.</th>
-                    <th className="px-3 py-3 font-medium">Unit price</th>
-                    <th className="px-3 py-3 font-medium">Total</th>
-                    <th className="px-3 py-3 font-medium">Payment</th>
-                    <th className="px-3 py-3 font-medium">Customer</th>
-                    <th className="px-3 py-3 text-right font-medium">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredSales.map((sale) => (
-                    <tr key={sale.id} className="border-b last:border-0">
-                      <td className="whitespace-nowrap px-3 py-3">
-                        {sale.sold_at}
-                      </td>
-                      <td className="px-3 py-3">
-                        {sale.product_name ||
-                          sale.farm_entities?.label ||
-                          "Farm product"}
-                        <div className="text-xs capitalize text-muted-foreground">
-                          {sale.pricing_method || "quantity"} pricing
+
+              {/* Responsive sale cards for constrained content widths */}
+              <div className="grid w-full min-w-0 grid-cols-1 gap-3 xl:hidden">
+                {filteredSales.map((sale) => {
+                  const status = sale.payment_status || "legacy";
+                  const paid = Number(sale.paid_amount || 0);
+                  const due = Math.max(
+                    Number(sale.total_amount || 0) - paid,
+                    0,
+                  );
+                  const statusLabel =
+                    {
+                      legacy: "Legacy",
+                      due: "Due",
+                      partially_paid: "Partially paid",
+                      paid: "Paid",
+                    }[status] || status;
+
+                  return (
+                    <div
+                      key={sale.id}
+                      className="w-full min-w-0 rounded-lg border border-border bg-card p-3"
+                    >
+                      <div className="flex min-w-0 items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-semibold">
+                            {sale.product_name ||
+                              sale.farm_entities?.label ||
+                              "Farm product"}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {sale.sold_at} ·{" "}
+                            {sale.farm_entities?.label || "Project-level"}
+                          </p>
+                          <p className="break-words text-xs text-muted-foreground">
+                            {sale.farm_projects?.name || "No project"}
+                          </p>
                         </div>
-                      </td>
-                      <td className="px-3 py-3">
-                        {sale.farm_entities?.label || "Project-level"}
-                        <div className="text-xs text-muted-foreground">
-                          {sale.farm_projects?.name || "—"}
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${
+                            status === "paid"
+                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                              : status === "legacy"
+                                ? "bg-muted text-muted-foreground"
+                                : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                          }`}
+                        >
+                          {statusLabel}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-3 text-xs">
+                        <div>
+                          <p className="text-muted-foreground">Sale quantity</p>
+                          <p className="mt-0.5 font-medium break-words">
+                            {Number(
+                              sale.sale_quantity ?? sale.quantity,
+                            ).toLocaleString()}{" "}
+                            {sale.sale_unit || sale.unit}
+                          </p>
                         </div>
-                      </td>
-                      <td className="px-3 py-3">
-                        {Number(
-                          sale.sale_quantity ?? sale.quantity,
-                        ).toLocaleString()}{" "}
-                        {sale.sale_unit || sale.unit}
-                      </td>
-                      <td className="px-3 py-3">
-                        {sale.stock_quantity == null
-                          ? "—"
-                          : `${Number(sale.stock_quantity).toLocaleString()} ${sale.stock_unit || ""}`}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        {money(sale.unit_price)} / {sale.sale_unit || sale.unit}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 font-medium">
-                        {money(sale.total_amount)}
-                      </td>
-                      <td className="px-3 py-3">
-                        {(() => {
-                          const status = sale.payment_status || "legacy";
-                          const paid = Number(sale.paid_amount || 0);
-                          const due = Math.max(
-                            Number(sale.total_amount || 0) - paid,
-                            0,
-                          );
-                          const label =
-                            {
-                              legacy: "Legacy",
-                              due: "Due",
-                              partially_paid: "Partially paid",
-                              paid: "Paid",
-                            }[status] || status;
-                          return (
-                            <div className="min-w-[150px] space-y-1">
-                              <span
-                                className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
-                                  status === "paid"
-                                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                                    : status === "legacy"
-                                      ? "bg-muted text-muted-foreground"
-                                      : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                                }`}
-                              >
-                                {label}
-                              </span>
-                              {status !== "legacy" ? (
-                                <>
-                                  <div className="text-xs text-muted-foreground">
-                                    Received: {money(paid)}
+                        <div>
+                          <p className="text-muted-foreground">
+                            Stock deducted
+                          </p>
+                          <p className="mt-0.5 font-medium break-words">
+                            {sale.stock_quantity == null
+                              ? "—"
+                              : `${Number(sale.stock_quantity).toLocaleString()} ${sale.stock_unit || ""}`}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Unit price</p>
+                          <p className="mt-0.5 font-medium">
+                            {money(sale.unit_price)} /{" "}
+                            {sale.sale_unit || sale.unit}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Sale total</p>
+                          <p className="mt-0.5 font-semibold">
+                            {money(sale.total_amount)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Received</p>
+                          <p className="mt-0.5 font-medium">
+                            {status === "legacy" ? "Unknown" : money(paid)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Outstanding</p>
+                          <p className="mt-0.5 font-medium">
+                            {status === "legacy" ? "Unknown" : money(due)}
+                          </p>
+                        </div>
+                        <div className="col-span-2">
+                          <p className="text-muted-foreground">Customer</p>
+                          <p className="mt-0.5 break-words font-medium">
+                            {sale.customer_name || "—"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {Array.isArray(sale.sale_payments) &&
+                        sale.sale_payments.length > 0 && (
+                          <details className="mt-3 border-t border-border pt-2 text-xs">
+                            <summary className="cursor-pointer font-medium text-primary">
+                              View {sale.sale_payments.length} payment(s)
+                            </summary>
+                            <div className="mt-2 space-y-1">
+                              {[...sale.sale_payments]
+                                .sort((a, b) =>
+                                  String(a.paid_at).localeCompare(
+                                    String(b.paid_at),
+                                  ),
+                                )
+                                .map((payment) => (
+                                  <div
+                                    key={payment.id}
+                                    className="break-words border-l-2 border-border pl-2"
+                                  >
+                                    {payment.paid_at}: {money(payment.amount)}
+                                    {payment.notes ? ` · ${payment.notes}` : ""}
                                   </div>
-                                  <div className="text-xs text-muted-foreground">
-                                    Due: {money(due)}
-                                  </div>
-                                  {Array.isArray(sale.sale_payments) &&
-                                    sale.sale_payments.length > 0 && (
-                                      <details className="pt-1 text-xs">
-                                        <summary className="cursor-pointer text-primary">
-                                          {sale.sale_payments.length} payment(s)
-                                        </summary>
-                                        <div className="mt-2 space-y-1">
-                                          {[...sale.sale_payments]
-                                            .sort((a, b) =>
-                                              String(a.paid_at).localeCompare(
-                                                String(b.paid_at),
-                                              ),
-                                            )
-                                            .map((payment) => (
-                                              <div
-                                                key={payment.id}
-                                                className="border-l-2 border-border pl-2"
-                                              >
-                                                <div>
-                                                  {payment.paid_at}:{" "}
-                                                  {money(payment.amount)}
-                                                </div>
-                                                {payment.notes && (
-                                                  <div className="text-muted-foreground">
-                                                    {payment.notes}
-                                                  </div>
-                                                )}
-                                              </div>
-                                            ))}
-                                        </div>
-                                      </details>
-                                    )}
-                                </>
-                              ) : (
-                                <div className="text-xs text-muted-foreground">
-                                  Historical payment unknown
-                                </div>
-                              )}
+                                ))}
                             </div>
-                          );
-                        })()}
-                      </td>
-                      <td className="px-3 py-3">{sale.customer_name || "—"}</td>
-                      <td className="px-3 py-3">
-                        <div className="flex justify-end gap-2">
-                          {canEdit && (
-                            <>
-                              {(sale.payment_status || "legacy") ===
-                              "legacy" ? (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => openLegacyInitialization(sale)}
-                                >
-                                  Enable payment tracking
-                                </Button>
-                              ) : sale.payment_status !== "paid" ? (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => openPayment(sale)}
-                                >
-                                  Record payment
-                                </Button>
-                              ) : null}
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openEdit(sale)}
-                              >
-                                <Pencil className="mr-1 size-3.5" />
-                                Edit
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                disabled={deletingSaleId === sale.id}
-                                onClick={() => handleDeleteSale(sale.id)}
-                              >
-                                <Trash2 className="mr-1 size-3.5" />
-                                {deletingSaleId === sale.id
-                                  ? "Deleting…"
-                                  : "Delete"}
-                              </Button>
-                            </>
-                          )}
+                          </details>
+                        )}
+
+                      {canEdit && (
+                        <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
+                          {status === "legacy" ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openLegacyInitialization(sale)}
+                            >
+                              Enable payment tracking
+                            </Button>
+                          ) : status !== "paid" ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openPayment(sale)}
+                            >
+                              Record payment
+                            </Button>
+                          ) : null}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openEdit(sale)}
+                          >
+                            <Pencil className="mr-1 size-3.5" /> Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={deletingSaleId === sale.id}
+                            onClick={() => handleDeleteSale(sale.id)}
+                          >
+                            <Trash2 className="mr-1 size-3.5" />
+                            {deletingSaleId === sale.id
+                              ? "Deleting…"
+                              : "Delete"}
+                          </Button>
                         </div>
-                      </td>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Full detail table is horizontally scrollable on wide screens */}
+              <div className="hidden w-full min-w-0 max-w-full overflow-x-auto xl:block">
+                <table className="w-full min-w-[1200px] text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-muted-foreground">
+                      <th className="px-3 py-3 font-medium">Date</th>
+                      <th className="px-3 py-3 font-medium">Product</th>
+                      <th className="px-3 py-3 font-medium">
+                        Entity / Project
+                      </th>
+                      <th className="px-3 py-3 font-medium">Sale quantity</th>
+                      <th className="px-3 py-3 font-medium">Stock qty.</th>
+                      <th className="px-3 py-3 font-medium">Unit price</th>
+                      <th className="px-3 py-3 font-medium">Total</th>
+                      <th className="px-3 py-3 font-medium">Payment</th>
+                      <th className="px-3 py-3 font-medium">Customer</th>
+                      <th className="px-3 py-3 text-right font-medium">
+                        Actions
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {filteredSales.map((sale) => (
+                      <tr key={sale.id} className="border-b last:border-0">
+                        <td className="whitespace-nowrap px-3 py-3">
+                          {sale.sold_at}
+                        </td>
+                        <td className="px-3 py-3">
+                          {sale.product_name ||
+                            sale.farm_entities?.label ||
+                            "Farm product"}
+                          <div className="text-xs capitalize text-muted-foreground">
+                            {sale.pricing_method || "quantity"} pricing
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          {sale.farm_entities?.label || "Project-level"}
+                          <div className="text-xs text-muted-foreground">
+                            {sale.farm_projects?.name || "—"}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          {Number(
+                            sale.sale_quantity ?? sale.quantity,
+                          ).toLocaleString()}{" "}
+                          {sale.sale_unit || sale.unit}
+                        </td>
+                        <td className="px-3 py-3">
+                          {sale.stock_quantity == null
+                            ? "—"
+                            : `${Number(sale.stock_quantity).toLocaleString()} ${sale.stock_unit || ""}`}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3">
+                          {money(sale.unit_price)} /{" "}
+                          {sale.sale_unit || sale.unit}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 font-medium">
+                          {money(sale.total_amount)}
+                        </td>
+                        <td className="px-3 py-3">
+                          {(() => {
+                            const status = sale.payment_status || "legacy";
+                            const paid = Number(sale.paid_amount || 0);
+                            const due = Math.max(
+                              Number(sale.total_amount || 0) - paid,
+                              0,
+                            );
+                            const label =
+                              {
+                                legacy: "Legacy",
+                                due: "Due",
+                                partially_paid: "Partially paid",
+                                paid: "Paid",
+                              }[status] || status;
+                            return (
+                              <div className="min-w-[150px] space-y-1">
+                                <span
+                                  className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
+                                    status === "paid"
+                                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                                      : status === "legacy"
+                                        ? "bg-muted text-muted-foreground"
+                                        : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                                  }`}
+                                >
+                                  {label}
+                                </span>
+                                {status !== "legacy" ? (
+                                  <>
+                                    <div className="text-xs text-muted-foreground">
+                                      Received: {money(paid)}
+                                    </div>
+                                    <div className="text-xs text-muted-foreground">
+                                      Due: {money(due)}
+                                    </div>
+                                    {Array.isArray(sale.sale_payments) &&
+                                      sale.sale_payments.length > 0 && (
+                                        <details className="pt-1 text-xs">
+                                          <summary className="cursor-pointer text-primary">
+                                            {sale.sale_payments.length}{" "}
+                                            payment(s)
+                                          </summary>
+                                          <div className="mt-2 space-y-1">
+                                            {[...sale.sale_payments]
+                                              .sort((a, b) =>
+                                                String(a.paid_at).localeCompare(
+                                                  String(b.paid_at),
+                                                ),
+                                              )
+                                              .map((payment) => (
+                                                <div
+                                                  key={payment.id}
+                                                  className="border-l-2 border-border pl-2"
+                                                >
+                                                  <div>
+                                                    {payment.paid_at}:{" "}
+                                                    {money(payment.amount)}
+                                                  </div>
+                                                  {payment.notes && (
+                                                    <div className="text-muted-foreground">
+                                                      {payment.notes}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              ))}
+                                          </div>
+                                        </details>
+                                      )}
+                                  </>
+                                ) : (
+                                  <div className="text-xs text-muted-foreground">
+                                    Historical payment unknown
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
+                        </td>
+                        <td className="px-3 py-3">
+                          {sale.customer_name || "—"}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex justify-end gap-2">
+                            {canEdit && (
+                              <>
+                                {(sale.payment_status || "legacy") ===
+                                "legacy" ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                      openLegacyInitialization(sale)
+                                    }
+                                  >
+                                    Enable payment tracking
+                                  </Button>
+                                ) : sale.payment_status !== "paid" ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => openPayment(sale)}
+                                  >
+                                    Record payment
+                                  </Button>
+                                ) : null}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openEdit(sale)}
+                                >
+                                  <Pencil className="mr-1 size-3.5" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  disabled={deletingSaleId === sale.id}
+                                  onClick={() => handleDeleteSale(sale.id)}
+                                >
+                                  <Trash2 className="mr-1 size-3.5" />
+                                  {deletingSaleId === sale.id
+                                    ? "Deleting…"
+                                    : "Delete"}
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </CardContent>

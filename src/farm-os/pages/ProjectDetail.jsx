@@ -845,596 +845,784 @@ function ProjectDetail() {
         </CardContent>
       </Card>
 
-      {/* Crop cycle overview */}
-      {cropCycles.length > 0 && (
-        <Card className="rounded-2xl border-border/70">
-          <CardHeader>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle className="text-lg">
-                  Crop production overview
-                </CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Each crop entity represents a separate crop or growing cycle.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                <span className="rounded-full border border-border/60 px-3 py-1">
-                  {cropCycles.length} crop cycle
-                  {cropCycles.length === 1 ? "" : "s"}
-                </span>
-                {cropCycles.some((crop) => crop.tracking_mode === "area") && (
-                  <span className="rounded-full border border-border/60 px-3 py-1">
-                    {totalCultivatedArea.toLocaleString(undefined, {
-                      maximumFractionDigits: 2,
-                    })}{" "}
-                    total area units
+      {isActive ? (
+        <>
+          {/* Crop cycle overview */}
+          {cropCycles.length > 0 && (
+            <Card className="rounded-2xl border-border/70">
+              <CardHeader>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <CardTitle className="text-lg">
+                      Crop production overview
+                    </CardTitle>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Each crop entity represents a separate crop or growing
+                      cycle.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                    <span className="rounded-full border border-border/60 px-3 py-1">
+                      {cropCycles.length} crop cycle
+                      {cropCycles.length === 1 ? "" : "s"}
+                    </span>
+                    {cropCycles.some(
+                      (crop) => crop.tracking_mode === "area",
+                    ) && (
+                      <span className="rounded-full border border-border/60 px-3 py-1">
+                        {totalCultivatedArea.toLocaleString(undefined, {
+                          maximumFractionDigits: 2,
+                        })}{" "}
+                        total area units
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {cropCycles.map((crop) => (
+                    <div
+                      key={crop.id}
+                      className="rounded-xl border border-border/60 bg-muted/20 p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold">
+                            {crop.label}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {crop.species_config?.name || "Crop"}
+                          </p>
+                        </div>
+                        <Badge
+                          variant="secondary"
+                          className="shrink-0 capitalize"
+                        >
+                          {crop.hasHarvest
+                            ? "Harvest recorded"
+                            : crop.status || "Active"}
+                        </Badge>
+                      </div>
+
+                      <div className="mt-4 space-y-2 text-sm">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-muted-foreground">
+                            Cultivated area
+                          </span>
+                          <span className="font-medium">
+                            {crop.tracking_mode === "area" &&
+                            crop.quantity != null
+                              ? `${crop.quantity} ${crop.species_config?.space_unit || "area units"}`
+                              : "Not recorded as area"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-muted-foreground">Planted</span>
+                          <span className="text-right font-medium">
+                            {crop.forecast?.plantedAt || "Not recorded"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-muted-foreground">
+                            Expected harvest
+                          </span>
+                          <span className="text-right font-medium">
+                            {crop.forecast?.expectedHarvestDate ||
+                              "Not available"}
+                          </span>
+                        </div>
+                        {crop.forecast?.expectedDurationDays && (
+                          <p className="text-xs text-muted-foreground">
+                            Estimated growing duration:{" "}
+                            {crop.forecast.expectedDurationDays} days
+                          </p>
+                        )}
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-4 w-full rounded-lg"
+                        onClick={() => navigate(`/farm-os/entities/${crop.id}`)}
+                      >
+                        View crop history
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Project areas */}
+          <div className="grid items-start gap-4">
+            <Card className="rounded-2xl border-border/70">
+              <CardHeader>
+                <div className="flex items-center justify-between gap-3">
+                  <CardTitle className="text-lg">Assigned entities</CardTitle>
+
+                  <span className="text-xs text-muted-foreground">
+                    {assignedEntities.length} assigned
                   </span>
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                {assignedEntities.length > 0 ? (
+                  <div className="space-y-2">
+                    {assignedEntities.map((entity) => (
+                      <div
+                        key={entity.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">
+                            {entity.label}
+                          </p>
+
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            {entity.species_config?.name && (
+                              <span>{entity.species_config.name}</span>
+                            )}
+
+                            {entity.quantity != null && (
+                              <span>· Qty {entity.quantity}</span>
+                            )}
+
+                            {entity.status && (
+                              <Badge
+                                variant="secondary"
+                                className="h-5 px-1.5 text-[10px] capitalize"
+                              >
+                                {entity.status}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+
+                        {isActive && canEdit && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="shrink-0 rounded-lg text-muted-foreground hover:text-destructive"
+                            onClick={() => handleUnassignEntity(entity.id)}
+                          >
+                            Remove
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 py-5 text-center">
+                    <p className="text-sm font-medium">No entities assigned</p>
+
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                      Assign animals, crops, or other farm entities to connect
+                      their activity with this project.
+                    </p>
+                  </div>
+                )}
+
+                {isActive && canEdit && availableEntities.length > 0 && (
+                  <div className="border-t border-border/60 pt-4">
+                    <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      Assign an entity
+                    </p>
+
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <select
+                        value={selectedEntityId}
+                        onChange={(event) =>
+                          setSelectedEntityId(event.target.value)
+                        }
+                        disabled={assigning}
+                        className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <option value="">Select entity…</option>
+
+                        {availableEntities.map((entity) => (
+                          <option key={entity.id} value={entity.id}>
+                            {entity.label}
+                            {entity.species_config?.name
+                              ? ` — ${entity.species_config.name}`
+                              : ""}
+                          </option>
+                        ))}
+                      </select>
+
+                      <Button
+                        type="button"
+                        className="h-10 rounded-lg"
+                        disabled={!selectedEntityId || assigning}
+                        onClick={handleAssignEntity}
+                      >
+                        {assigning ? "Assigning…" : "Assign"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {isActive && canEdit && availableEntities.length === 0 && (
+                  <div className="border-t border-border/60 pt-4">
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      There are no other unassigned active entities available
+                      right now.
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-2xl border-border/70">
+              <CardHeader>
+                <CardTitle className="text-lg">Production activity</CardTitle>
+              </CardHeader>
+
+              <CardContent className="space-y-5">
+                {projectActivityEvents.length > 0 ? (
+                  <>
+                    {/* Production metrics */}
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                          Total events
+                        </p>
+
+                        <p className="mt-2 text-xl font-semibold">
+                          {productionSummary.totalEvents}
+                        </p>
+                      </div>
+
+                      {productionSummary.feedKg > 0 && (
+                        <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            Feed consumed
+                          </p>
+
+                          <p className="mt-2 text-xl font-semibold">
+                            {productionSummary.feedKg.toFixed(2)} kg
+                          </p>
+                        </div>
+                      )}
+
+                      {productionSummary.eggs > 0 && (
+                        <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            Eggs recorded
+                          </p>
+
+                          <p className="mt-2 text-xl font-semibold">
+                            {productionSummary.eggs.toLocaleString()}
+                          </p>
+                        </div>
+                      )}
+
+                      {productionSummary.harvestKg > 0 && (
+                        <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            Harvest
+                          </p>
+
+                          <p className="mt-2 text-xl font-semibold">
+                            {productionSummary.harvestKg.toFixed(2)} kg
+                          </p>
+                        </div>
+                      )}
+
+                      {productionSummary.latestWeightKg != null && (
+                        <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            Latest weight
+                          </p>
+
+                          <p className="mt-2 text-xl font-semibold">
+                            {productionSummary.latestWeightKg < 1
+                              ? `${Math.round(productionSummary.latestWeightKg * 1000)} g`
+                              : `${productionSummary.latestWeightKg.toFixed(2)} kg`}
+                          </p>
+                        </div>
+                      )}
+
+                      {productionSummary.mortality > 0 && (
+                        <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            Mortality
+                          </p>
+
+                          <p className="mt-2 text-xl font-semibold">
+                            {productionSummary.mortality}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid items-start gap-4 lg:grid-cols-2">
+                      {(!activeTrend || productionTrendData.length > 1) && (
+                        <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                              <p className="text-sm font-medium">
+                                {activeTrend?.label ?? "Production trends"}
+                              </p>
+
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Daily production activity recorded for this
+                                project
+                              </p>
+                            </div>
+
+                            <div className="flex flex-col gap-2 sm:flex-row">
+                              <select
+                                value={trendPeriod}
+                                onChange={(event) =>
+                                  setTrendPeriod(event.target.value)
+                                }
+                                className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm sm:w-36"
+                                aria-label="Select production date range"
+                              >
+                                <option value="7">Last 7 days</option>
+                                <option value="30">Last 30 days</option>
+                                <option value="90">Last 90 days</option>
+                                <option value="all">All history</option>
+                              </select>
+
+                              <select
+                                value={selectedTrend}
+                                onChange={(event) =>
+                                  setSelectedTrend(event.target.value)
+                                }
+                                className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm sm:w-48"
+                                aria-label="Select production trend"
+                              >
+                                <option value="auto">
+                                  Automatic selection
+                                </option>
+                                <option
+                                  value="eggs"
+                                  disabled={!availableTrends.eggs}
+                                >
+                                  Egg production
+                                </option>
+                                <option
+                                  value="harvest"
+                                  disabled={!availableTrends.harvest}
+                                >
+                                  Harvest
+                                </option>
+                                <option
+                                  value="feed"
+                                  disabled={!availableTrends.feed}
+                                >
+                                  Feed consumption
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+
+                          <div className="h-44 w-full">
+                            {!activeTrend || filteredTrendData.length === 0 ? (
+                              <div className="flex min-h-40 flex-col items-center justify-center text-center">
+                                <p className="text-sm font-medium">
+                                  No production data yet
+                                </p>
+                                <p className="mt-1 text-sm text-gray-500">
+                                  Record production activity to see trends here.
+                                </p>
+                              </div>
+                            ) : (
+                              <ResponsiveContainer width="100%" height="100%">
+                                <LineChart
+                                  data={filteredTrendData}
+                                  margin={{
+                                    top: 8,
+                                    right: 8,
+                                    left: 0,
+                                    bottom: 8,
+                                  }}
+                                >
+                                  <CartesianGrid
+                                    strokeDasharray="3 3"
+                                    className="stroke-border/50"
+                                  />
+
+                                  <XAxis
+                                    dataKey="date"
+                                    tickFormatter={(value) =>
+                                      new Date(
+                                        `${value}T12:00:00`,
+                                      ).toLocaleDateString(undefined, {
+                                        month: "short",
+                                        day: "numeric",
+                                      })
+                                    }
+                                    tickLine={false}
+                                    axisLine={false}
+                                    className="text-xs"
+                                  />
+
+                                  <YAxis
+                                    tickLine={false}
+                                    axisLine={false}
+                                    width={52}
+                                    className="text-xs"
+                                  />
+
+                                  <Tooltip
+                                    formatter={(value) => [
+                                      `${Number(value).toFixed(
+                                        activeTrend.dataKey === "eggs" ? 0 : 2,
+                                      )}${activeTrend.unit}`,
+                                      activeTrend.label,
+                                    ]}
+                                    labelFormatter={(value) =>
+                                      new Date(
+                                        `${value}T12:00:00`,
+                                      ).toLocaleDateString(undefined, {
+                                        year: "numeric",
+                                        month: "short",
+                                        day: "numeric",
+                                      })
+                                    }
+                                  />
+
+                                  <Line
+                                    type="monotone"
+                                    dataKey={activeTrend.dataKey}
+                                    stroke="currentColor"
+                                    strokeWidth={2}
+                                    dot={{ r: 3 }}
+                                    activeDot={{ r: 5 }}
+                                  />
+                                </LineChart>
+                              </ResponsiveContainer>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Recent production events */}
+                      <div>
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            Recent activity
+                          </p>
+
+                          <span className="text-xs text-muted-foreground">
+                            {projectActivityEvents.length} events
+                          </span>
+                        </div>{" "}
+                        <div className="space-y-4">
+                          {Object.entries(
+                            projectActivityEvents
+                              .slice(0, showAllActivity ? undefined : 3)
+                              .reduce((groups, event) => {
+                                const dateKey = event.occurred_at
+                                  ? event.occurred_at.slice(0, 10)
+                                  : "unknown";
+                                if (!groups[dateKey]) groups[dateKey] = [];
+                                groups[dateKey].push(event);
+                                return groups;
+                              }, {}),
+                          ).map(([dateKey, events]) => (
+                            <div key={dateKey} className="space-y-2">
+                              <div className="flex items-center justify-between gap-3">
+                                <p className="text-xs font-medium text-muted-foreground">
+                                  {dateKey === "unknown"
+                                    ? "Date not recorded"
+                                    : new Date(
+                                        `${dateKey}T12:00:00`,
+                                      ).toLocaleDateString(undefined, {
+                                        day: "numeric",
+                                        month: "long",
+                                        year: "numeric",
+                                      })}
+                                </p>
+                                <span className="text-[11px] text-muted-foreground">
+                                  {events.length}{" "}
+                                  {events.length === 1 ? "event" : "events"}
+                                </span>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                {events.map((event) => {
+                                  const entity = allEntities.find(
+                                    (item) => item.id === event.entity_id,
+                                  );
+                                  const payload = event.payload ?? {};
+
+                                  const valueLabel = (() => {
+                                    switch (event.type) {
+                                      case "feed_given":
+                                      case "Feed_given":
+                                        return payload.qty_kg != null
+                                          ? `${Number(payload.qty_kg).toFixed(2)} kg`
+                                          : "";
+                                      case "weight_check":
+                                      case "weight":
+                                        return payload.kg != null
+                                          ? Number(payload.kg) < 1
+                                            ? `${Math.round(Number(payload.kg) * 1000)} g`
+                                            : `${Number(payload.kg).toFixed(2)} kg`
+                                          : "";
+                                      case "egg_count":
+                                      case "Egg_count":
+                                      case "egg_production":
+                                        return payload.count != null
+                                          ? `${payload.count} eggs`
+                                          : "";
+                                      case "mortality":
+                                        return payload.count != null
+                                          ? `${payload.count} birds`
+                                          : "";
+                                      default:
+                                        return "";
+                                    }
+                                  })();
+
+                                  return (
+                                    <div
+                                      key={event.id}
+                                      className="flex items-center gap-3 rounded-lg border border-border/60 bg-background px-3 py-2"
+                                    >
+                                      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                        <Activity className="size-4" />
+                                      </div>
+                                      <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-medium">
+                                          {getEventDisplayLabel(event.type)}
+                                        </p>
+                                        <p className="truncate text-xs text-muted-foreground">
+                                          {event.type === "note" && payload.text
+                                            ? payload.text
+                                            : entity?.label || "Entity"}
+                                        </p>
+                                      </div>
+                                      {valueLabel && (
+                                        <span className="shrink-0 text-xs font-semibold tabular-nums">
+                                          {valueLabel}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        {projectActivityEvents.length > 3 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="mt-2 h-8 w-full rounded-lg text-xs"
+                            onClick={() =>
+                              setShowAllActivity((current) => !current)
+                            }
+                          >
+                            {showAllActivity
+                              ? "Show less"
+                              : `View all activity (${projectActivityEvents.length})`}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex min-h-32 items-center justify-center rounded-xl border border-dashed border-border/70 bg-muted/20 px-5 text-center">
+                    <div>
+                      <p className="text-sm font-medium">
+                        No production activity yet
+                      </p>
+
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        Events recorded for entities assigned to this project
+                        will appear here.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Completed project report */}
+          <Card className="rounded-2xl border-border/70">
+            <CardHeader>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <CardTitle className="text-lg">
+                    Project completion report
+                  </CardTitle>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    A read-only summary of the project's recorded production,
+                    activity, and financial performance.
+                  </p>
+                </div>
+                <Badge variant="secondary" className="w-fit">
+                  Final report
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Production events
+                  </p>
+                  <p className="mt-2 text-xl font-semibold">
+                    {productionSummary.totalEvents}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Feed consumed
+                  </p>
+                  <p className="mt-2 text-xl font-semibold">
+                    {productionSummary.feedKg.toFixed(2)} kg
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Mortality recorded
+                  </p>
+                  <p className="mt-2 text-xl font-semibold">
+                    {productionSummary.mortality}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Entities involved
+                  </p>
+                  <p className="mt-2 text-xl font-semibold">
+                    {
+                      new Set(
+                        projectEntityHistory
+                          .filter((item) => item.project_id === project.id)
+                          .map((item) => item.entity_id),
+                      ).size
+                    }
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {productionSummary.eggs > 0 && (
+                  <div className="rounded-xl border border-border/60 p-4">
+                    <p className="text-xs text-muted-foreground">
+                      Eggs recorded
+                    </p>
+                    <p className="mt-1 text-lg font-semibold">
+                      {productionSummary.eggs.toLocaleString()}
+                    </p>
+                  </div>
+                )}
+                {productionSummary.harvestKg > 0 && (
+                  <div className="rounded-xl border border-border/60 p-4">
+                    <p className="text-xs text-muted-foreground">
+                      Harvest recorded
+                    </p>
+                    <p className="mt-1 text-lg font-semibold">
+                      {productionSummary.harvestKg.toFixed(2)} kg
+                    </p>
+                  </div>
+                )}
+                {productionSummary.latestWeightKg != null && (
+                  <div className="rounded-xl border border-border/60 p-4">
+                    <p className="text-xs text-muted-foreground">
+                      Latest recorded weight
+                    </p>
+                    <p className="mt-1 text-lg font-semibold">
+                      {productionSummary.latestWeightKg < 1
+                        ? `${Math.round(productionSummary.latestWeightKg * 1000)} g`
+                        : `${productionSummary.latestWeightKg.toFixed(2)} kg`}
+                    </p>
+                  </div>
                 )}
               </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {cropCycles.map((crop) => (
-                <div
-                  key={crop.id}
-                  className="rounded-xl border border-border/60 bg-muted/20 p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">
-                        {crop.label}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {crop.species_config?.name || "Crop"}
-                      </p>
-                    </div>
-                    <Badge variant="secondary" className="shrink-0 capitalize">
-                      {crop.hasHarvest
-                        ? "Harvest recorded"
-                        : crop.status || "Active"}
-                    </Badge>
-                  </div>
 
-                  <div className="mt-4 space-y-2 text-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        Cultivated area
-                      </span>
-                      <span className="font-medium">
-                        {crop.tracking_mode === "area" && crop.quantity != null
-                          ? `${crop.quantity} ${crop.species_config?.space_unit || "area units"}`
-                          : "Not recorded as area"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">Planted</span>
-                      <span className="text-right font-medium">
-                        {crop.forecast?.plantedAt || "Not recorded"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        Expected harvest
-                      </span>
-                      <span className="text-right font-medium">
-                        {crop.forecast?.expectedHarvestDate || "Not available"}
-                      </span>
-                    </div>
-                    {crop.forecast?.expectedDurationDays && (
-                      <p className="text-xs text-muted-foreground">
-                        Estimated growing duration:{" "}
-                        {crop.forecast.expectedDurationDays} days
-                      </p>
-                    )}
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-4 w-full rounded-lg"
-                    onClick={() => navigate(`/farm-os/entities/${crop.id}`)}
-                  >
-                    View crop history
-                  </Button>
+              <div className="border-t border-border/60 pt-5">
+                <div className="mb-3">
+                  <h3 className="text-sm font-semibold">
+                    Complete activity history
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Recorded events from entities during their assignment to
+                    this project.
+                  </p>
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Project areas */}
-      <div className="grid items-start gap-4">
-        <Card className="rounded-2xl border-border/70">
-          <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <CardTitle className="text-lg">Assigned entities</CardTitle>
-
-              <span className="text-xs text-muted-foreground">
-                {assignedEntities.length} assigned
-              </span>
-            </div>
-          </CardHeader>
-
-          <CardContent className="space-y-4">
-            {assignedEntities.length > 0 ? (
-              <div className="space-y-2">
-                {assignedEntities.map((entity) => (
-                  <div
-                    key={entity.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {entity.label}
-                      </p>
-
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        {entity.species_config?.name && (
-                          <span>{entity.species_config.name}</span>
-                        )}
-
-                        {entity.quantity != null && (
-                          <span>· Qty {entity.quantity}</span>
-                        )}
-
-                        {entity.status && (
-                          <Badge
-                            variant="secondary"
-                            className="h-5 px-1.5 text-[10px] capitalize"
-                          >
-                            {entity.status}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-
-                    {isActive && canEdit && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="shrink-0 rounded-lg text-muted-foreground hover:text-destructive"
-                        onClick={() => handleUnassignEntity(entity.id)}
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 py-5 text-center">
-                <p className="text-sm font-medium">No entities assigned</p>
-
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Assign animals, crops, or other farm entities to connect their
-                  activity with this project.
-                </p>
-              </div>
-            )}
-
-            {isActive && canEdit && availableEntities.length > 0 && (
-              <div className="border-t border-border/60 pt-4">
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Assign an entity
-                </p>
-
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <select
-                    value={selectedEntityId}
-                    onChange={(event) =>
-                      setSelectedEntityId(event.target.value)
-                    }
-                    disabled={assigning}
-                    className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <option value="">Select entity…</option>
-
-                    {availableEntities.map((entity) => (
-                      <option key={entity.id} value={entity.id}>
-                        {entity.label}
-                        {entity.species_config?.name
-                          ? ` — ${entity.species_config.name}`
-                          : ""}
-                      </option>
-                    ))}
-                  </select>
-
-                  <Button
-                    type="button"
-                    className="h-10 rounded-lg"
-                    disabled={!selectedEntityId || assigning}
-                    onClick={handleAssignEntity}
-                  >
-                    {assigning ? "Assigning…" : "Assign"}
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {isActive && canEdit && availableEntities.length === 0 && (
-              <div className="border-t border-border/60 pt-4">
-                <p className="text-xs leading-5 text-muted-foreground">
-                  There are no other unassigned active entities available right
-                  now.
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl border-border/70">
-          <CardHeader>
-            <CardTitle className="text-lg">Production activity</CardTitle>
-          </CardHeader>
-
-          <CardContent className="space-y-5">
-            {projectActivityEvents.length > 0 ? (
-              <>
-                {/* Production metrics */}
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
-                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      Total events
-                    </p>
-
-                    <p className="mt-2 text-xl font-semibold">
-                      {productionSummary.totalEvents}
-                    </p>
-                  </div>
-
-                  {productionSummary.feedKg > 0 && (
-                    <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
-                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        Feed consumed
-                      </p>
-
-                      <p className="mt-2 text-xl font-semibold">
-                        {productionSummary.feedKg.toFixed(2)} kg
-                      </p>
-                    </div>
-                  )}
-
-                  {productionSummary.eggs > 0 && (
-                    <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
-                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        Eggs recorded
-                      </p>
-
-                      <p className="mt-2 text-xl font-semibold">
-                        {productionSummary.eggs.toLocaleString()}
-                      </p>
-                    </div>
-                  )}
-
-                  {productionSummary.harvestKg > 0 && (
-                    <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
-                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        Harvest
-                      </p>
-
-                      <p className="mt-2 text-xl font-semibold">
-                        {productionSummary.harvestKg.toFixed(2)} kg
-                      </p>
-                    </div>
-                  )}
-
-                  {productionSummary.latestWeightKg != null && (
-                    <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
-                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        Latest weight
-                      </p>
-
-                      <p className="mt-2 text-xl font-semibold">
-                        {productionSummary.latestWeightKg < 1
-                          ? `${Math.round(productionSummary.latestWeightKg * 1000)} g`
-                          : `${productionSummary.latestWeightKg.toFixed(2)} kg`}
-                      </p>
-                    </div>
-                  )}
-
-                  {productionSummary.mortality > 0 && (
-                    <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
-                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        Mortality
-                      </p>
-
-                      <p className="mt-2 text-xl font-semibold">
-                        {productionSummary.mortality}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid items-start gap-4 lg:grid-cols-2">
-                  {(!activeTrend || productionTrendData.length > 1) && (
-                    <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
-                      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <p className="text-sm font-medium">
-                            {activeTrend?.label ?? "Production trends"}
-                          </p>
-
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Daily production activity recorded for this project
-                          </p>
-                        </div>
-
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          <select
-                            value={trendPeriod}
-                            onChange={(event) =>
-                              setTrendPeriod(event.target.value)
-                            }
-                            className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm sm:w-36"
-                            aria-label="Select production date range"
-                          >
-                            <option value="7">Last 7 days</option>
-                            <option value="30">Last 30 days</option>
-                            <option value="90">Last 90 days</option>
-                            <option value="all">All history</option>
-                          </select>
-
-                          <select
-                            value={selectedTrend}
-                            onChange={(event) =>
-                              setSelectedTrend(event.target.value)
-                            }
-                            className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm sm:w-48"
-                            aria-label="Select production trend"
-                          >
-                            <option value="auto">Automatic selection</option>
-                            <option
-                              value="eggs"
-                              disabled={!availableTrends.eggs}
-                            >
-                              Egg production
-                            </option>
-                            <option
-                              value="harvest"
-                              disabled={!availableTrends.harvest}
-                            >
-                              Harvest
-                            </option>
-                            <option
-                              value="feed"
-                              disabled={!availableTrends.feed}
-                            >
-                              Feed consumption
-                            </option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="h-44 w-full">
-                        {!activeTrend || filteredTrendData.length === 0 ? (
-                          <div className="flex min-h-40 flex-col items-center justify-center text-center">
+                {projectActivityEvents.length > 0 ? (
+                  <div className="space-y-2">
+                    {projectActivityEvents.map((event) => {
+                      const entity = allEntities.find(
+                        (item) => item.id === event.entity_id,
+                      );
+                      const payload = event.payload ?? {};
+                      const detail =
+                        event.type === "note"
+                          ? payload.text
+                          : event.type === "feed_given"
+                            ? payload.qty_kg != null
+                              ? `${Number(payload.qty_kg).toFixed(2)} kg feed`
+                              : ""
+                            : event.type === "mortality"
+                              ? payload.count != null
+                                ? `${payload.count} recorded`
+                                : ""
+                              : event.type === "egg_count" ||
+                                  event.type === "Egg_count" ||
+                                  event.type === "egg_production"
+                                ? payload.count != null
+                                  ? `${payload.count} eggs`
+                                  : ""
+                                : event.type === "harvest"
+                                  ? payload.qty_kg != null
+                                    ? `${Number(payload.qty_kg).toFixed(2)} kg`
+                                    : ""
+                                  : event.type === "weight_check" ||
+                                      event.type === "weight"
+                                    ? payload.kg != null
+                                      ? `${Number(payload.kg).toFixed(2)} kg`
+                                      : ""
+                                    : "";
+                      return (
+                        <div
+                          key={event.id}
+                          className="flex flex-col gap-1 rounded-lg border border-border/60 bg-background px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
                             <p className="text-sm font-medium">
-                              No production data yet
+                              {getEventDisplayLabel(event.type)}
                             </p>
-                            <p className="mt-1 text-sm text-gray-500">
-                              Record production activity to see trends here.
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                              {entity?.label || "Entity"}
+                              {detail ? ` · ${detail}` : ""}
                             </p>
                           </div>
-                        ) : (
-                          <ResponsiveContainer width="100%" height="100%">
-                            <LineChart
-                              data={filteredTrendData}
-                              margin={{
-                                top: 8,
-                                right: 8,
-                                left: 0,
-                                bottom: 8,
-                              }}
-                            >
-                              <CartesianGrid
-                                strokeDasharray="3 3"
-                                className="stroke-border/50"
-                              />
-
-                              <XAxis
-                                dataKey="date"
-                                tickFormatter={(value) =>
-                                  new Date(
-                                    `${value}T12:00:00`,
-                                  ).toLocaleDateString(undefined, {
-                                    month: "short",
-                                    day: "numeric",
-                                  })
-                                }
-                                tickLine={false}
-                                axisLine={false}
-                                className="text-xs"
-                              />
-
-                              <YAxis
-                                tickLine={false}
-                                axisLine={false}
-                                width={52}
-                                className="text-xs"
-                              />
-
-                              <Tooltip
-                                formatter={(value) => [
-                                  `${Number(value).toFixed(
-                                    activeTrend.dataKey === "eggs" ? 0 : 2,
-                                  )}${activeTrend.unit}`,
-                                  activeTrend.label,
-                                ]}
-                                labelFormatter={(value) =>
-                                  new Date(
-                                    `${value}T12:00:00`,
-                                  ).toLocaleDateString(undefined, {
-                                    year: "numeric",
-                                    month: "short",
-                                    day: "numeric",
-                                  })
-                                }
-                              />
-
-                              <Line
-                                type="monotone"
-                                dataKey={activeTrend.dataKey}
-                                stroke="currentColor"
-                                strokeWidth={2}
-                                dot={{ r: 3 }}
-                                activeDot={{ r: 5 }}
-                              />
-                            </LineChart>
-                          </ResponsiveContainer>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Recent production events */}
-                  <div>
-                    <div className="mb-3 flex items-center justify-between gap-3">
-                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        Recent activity
-                      </p>
-
-                      <span className="text-xs text-muted-foreground">
-                        {projectActivityEvents.length} events
-                      </span>
-                    </div>{" "}
-                    <div className="space-y-4">
-                      {Object.entries(
-                        projectActivityEvents
-                          .slice(0, showAllActivity ? undefined : 3)
-                          .reduce((groups, event) => {
-                            const dateKey = event.occurred_at
-                              ? event.occurred_at.slice(0, 10)
-                              : "unknown";
-                            if (!groups[dateKey]) groups[dateKey] = [];
-                            groups[dateKey].push(event);
-                            return groups;
-                          }, {}),
-                      ).map(([dateKey, events]) => (
-                        <div key={dateKey} className="space-y-2">
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="text-xs font-medium text-muted-foreground">
-                              {dateKey === "unknown"
-                                ? "Date not recorded"
-                                : new Date(
-                                    `${dateKey}T12:00:00`,
-                                  ).toLocaleDateString(undefined, {
-                                    day: "numeric",
-                                    month: "long",
-                                    year: "numeric",
-                                  })}
-                            </p>
-                            <span className="text-[11px] text-muted-foreground">
-                              {events.length}{" "}
-                              {events.length === 1 ? "event" : "events"}
-                            </span>
-                          </div>
-
-                          <div className="space-y-1.5">
-                            {events.map((event) => {
-                              const entity = allEntities.find(
-                                (item) => item.id === event.entity_id,
-                              );
-                              const payload = event.payload ?? {};
-
-                              const valueLabel = (() => {
-                                switch (event.type) {
-                                  case "feed_given":
-                                  case "Feed_given":
-                                    return payload.qty_kg != null
-                                      ? `${Number(payload.qty_kg).toFixed(2)} kg`
-                                      : "";
-                                  case "weight_check":
-                                  case "weight":
-                                    return payload.kg != null
-                                      ? Number(payload.kg) < 1
-                                        ? `${Math.round(Number(payload.kg) * 1000)} g`
-                                        : `${Number(payload.kg).toFixed(2)} kg`
-                                      : "";
-                                  case "egg_count":
-                                  case "Egg_count":
-                                  case "egg_production":
-                                    return payload.count != null
-                                      ? `${payload.count} eggs`
-                                      : "";
-                                  case "mortality":
-                                    return payload.count != null
-                                      ? `${payload.count} birds`
-                                      : "";
-                                  default:
-                                    return "";
-                                }
-                              })();
-
-                              return (
-                                <div
-                                  key={event.id}
-                                  className="flex items-center gap-3 rounded-lg border border-border/60 bg-background px-3 py-2"
-                                >
-                                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                    <Activity className="size-4" />
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm font-medium">
-                                      {getEventDisplayLabel(event.type)}
-                                    </p>
-                                    <p className="truncate text-xs text-muted-foreground">
-                                      {event.type === "note" && payload.text
-                                        ? payload.text
-                                        : entity?.label || "Entity"}
-                                    </p>
-                                  </div>
-                                  {valueLabel && (
-                                    <span className="shrink-0 text-xs font-semibold tabular-nums">
-                                      {valueLabel}
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {event.occurred_at
+                              ? new Date(event.occurred_at).toLocaleString()
+                              : "Date not recorded"}
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                    {projectActivityEvents.length > 3 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="mt-2 h-8 w-full rounded-lg text-xs"
-                        onClick={() =>
-                          setShowAllActivity((current) => !current)
-                        }
-                      >
-                        {showAllActivity
-                          ? "Show less"
-                          : `View all activity (${projectActivityEvents.length})`}
-                      </Button>
-                    )}
+                      );
+                    })}
                   </div>
-                </div>
-              </>
-            ) : (
-              <div className="flex min-h-32 items-center justify-center rounded-xl border border-dashed border-border/70 bg-muted/20 px-5 text-center">
-                <div>
-                  <p className="text-sm font-medium">
-                    No production activity yet
+                ) : (
+                  <p className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-sm text-muted-foreground">
+                    No production activity was recorded for this project.
                   </p>
-
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Events recorded for entities assigned to this project will
-                    appear here.
-                  </p>
-                </div>
+                )}
               </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+        </>
+      )}
 
       {/* Economics */}
       <Card className="rounded-2xl border-border/70">

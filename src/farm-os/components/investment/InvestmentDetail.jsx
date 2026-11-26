@@ -133,7 +133,7 @@ function InvestmentDetail({ investment, open, onOpenChange }) {
             if (allocation.speciesConfigId) {
               const { data: speciesData, error: speciesError } = await supabase
                 .from("species_config")
-                .select("id, name, category, tracking_mode")
+                .select("id, name, category, tracking_modes")
                 .eq("id", allocation.speciesConfigId)
                 .maybeSingle();
 

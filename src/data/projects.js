@@ -10,8 +10,8 @@ import deshiChicken from "../assets/image/projects/deshi-chicken.jpg";
 import muscovyDuck from "../assets/image/projects/muscovy-duck.jpg";
 import deshiDuck from "../assets/image/projects/deshi-duck.jpg";
 import corianderCultivation from "../assets/image/projects/coriander-cultivation.jpg";
-import blackCuminCultivation from "../assets/image/projects/black-cumin.jpg";
-import deshiCow from "../assets/image/projects/deshi-cow.jpg";
+import wheatCultivation from "../assets/image/projects/wheat-cultivation.jpg";
+import deshiCow from "../assets/image/projects/Deshi-cow.jpg";
 
 const projects = [
   {
@@ -60,7 +60,7 @@ const projects = [
       fertilizer: "Organic matter and appropriate soil amendments",
       crops: [
         "Carrot",
-        "Black cumin",
+        "Potato",
         "Coriander",
         "Malabar spinach",
         "Red amaranth",
@@ -68,7 +68,7 @@ const projects = [
       ],
     },
     overview:
-      "The farm has prepared approximately 4 kathas for grass and vegetable cultivation, and vegetable seeds have been purchased. The crop mix includes carrots, black cumin, coriander, Malabar spinach, red amaranth, and sweet pumpkin. Planting progress and actual cultivated area should be updated as sowing proceeds.",
+      "The farm has prepared approximately 4 kathas for grass and vegetable cultivation, and vegetable seeds have been purchased. The crop mix includes carrots, potato, coriander, Malabar spinach, red amaranth, and sweet pumpkin. Planting progress and actual cultivated area should be updated as sowing proceeds.",
     approach: [
       "Prepare the soil and assess sunlight and drainage.",
       "Select suitable planting times for each crop.",
@@ -239,25 +239,25 @@ const projects = [
     ],
   },
   {
-    id: "black-cumin",
-    slug: "black-cumin",
-    title: "Black Cumin (Kalojira) Cultivation",
+    id: "wheat-cultivation",
+    slug: "wheat-cultivation",
+    title: "Wheat Cultivation",
     description:
-      "An ongoing seasonal black cumin cultivation project focused on crop establishment, low-cost management, and recording yield and expenses.",
+      "An ongoing seasonal wheat cultivation project focused on crop establishment, low-cost management, and recording yield and expenses.",
     status: "ONGOING",
     category: "Crop Farming",
-    image: blackCuminCultivation,
+    image: wheatCultivation,
     details: {
       season: "Winter season 2026–27",
-      variety: "Black cumin (Nigella sativa)",
+      variety: "Wheat (Triticum aestivum)",
       purpose:
-        "Spice and seed production for household use and potential sales",
+        "Grain production for household use and potential sales",
       irrigation: "According to soil moisture and crop requirements",
       fertilizer: "Compost and soil amendments according to crop needs",
       area: "To be updated after confirming the cultivated plot",
     },
     overview:
-      "Black cumin is included in the farm's seasonal crop activities. The cultivated area, sowing date, crop progress, input costs, and harvested yield should be updated from actual field records.",
+      "Wheat is included in the farm's seasonal crop activities. The cultivated area, sowing date, crop progress, input costs, and harvested yield should be updated from actual field records.",
     approach: [
       "Record the plot area, variety, and sowing date.",
       "Prepare a fine, well-drained seedbed.",

@@ -1,6 +1,7 @@
 import quailFarming from "../assets/image/projects/quail-farming.jpg";
 import goatRearing from "../assets/image/projects/goat-rearing.avif";
 import mustardCultivation from "../assets/image/projects/mustard-cultivation.jpg";
+import potatoCultivation from "../assets/image/projects/potato-cultivation.jpg";
 import broilerChickens from "../assets/image/projects/broiler-chicken.jpg";
 import sonaliChickens from "../assets/image/projects/Sonali-chicken.jpg";
 import mixedVegetableGarden from "../assets/image/journal/vegi.jpg";
@@ -325,7 +326,7 @@ const projects = [
     title: "Mustard Cultivation",
     description:
       "A planned small-scale mustard cultivation project focused on seasonal crop production and practical farm learning.",
-    status: "UPCOMING",
+    status: "Ongoing",
     category: "Crop Farming",
     image: mustardCultivation,
     details: {
@@ -340,6 +341,33 @@ const projects = [
       "The mustard project is planned for a small plot of land. The objective is to learn about seasonal oilseed cultivation, manage production costs, and evaluate the harvest before considering expansion.",
     approach: [
       "Prepare the land and select a suitable mustard variety.",
+      "Sow at an appropriate time for the local growing season.",
+      "Apply fertilizer according to crop recommendations.",
+      "Monitor weeds, pests, and soil moisture.",
+      "Record cultivation expenses and harvested yield.",
+    ],
+  },
+  {
+    id: "potato",
+    slug: "potato-cultivation",
+    title: "Potato Cultivation",
+    description:
+      "A planned small-scale potato cultivation project focused on seasonal crop production and practical farm learning.",
+    status: "Ongoing",
+    category: "Crop Farming",
+    image: potatoCultivation,
+    details: {
+      season: "Winter season",
+      area: "5 decimals",
+      variety: "Suitable potato variety to be selected",
+      purpose: "Tuber production and potential crop sales",
+      irrigation: "According to soil moisture and crop requirements",
+      fertilizer: "Based on soil condition and recommended crop guidance",
+    },
+    overview:
+      "The potato project is planned for a small plot of land. The objective is to learn about seasonal tuber cultivation, manage production costs, and evaluate the harvest before considering expansion.",
+    approach: [
+      "Prepare the land and select a suitable potato variety.",
       "Sow at an appropriate time for the local growing season.",
       "Apply fertilizer according to crop recommendations.",
       "Monitor weeds, pests, and soil moisture.",

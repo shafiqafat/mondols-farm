@@ -4,6 +4,8 @@ import mustardOil from "../assets/image/products/mustard-oil.jpg";
 import harivangaMangoes from "../assets/image/products/mango.jpg";
 import goatMeat from "../assets/image/products/goat-meat.jpg";
 import chickenEggs from "../assets/image/products/chicken-eggs.jpg";
+import sonaliChickens from "../assets/image/projects/Sonali-chicken.jpg";
+
 const products = [
   {
     id: 1,
@@ -35,9 +37,38 @@ const products = [
       "Seasonal farm connection",
     ],
   },
-
   {
     id: 2,
+    slug: "Sonali-Chicken-Meat",
+    name: "Sonali Chicken Meat",
+    category: "Meat",
+    description:
+      "Fresh chicken meat from our Sonali poultry project, raised with care and attention to quality.",
+    price: "৳310",
+    unit: "per kg",
+    availability: "Available",
+    image: sonaliChickens,
+
+    details: {
+      source: "",
+      rawMaterial: "Farm-grown mustard seeds",
+      productionMethod: "Cold-pressed",
+      season: "Winter",
+      availableQuantity: "",
+      packaging: "",
+    },
+
+    about:
+      "Our mustard oil is produced from mustard grown as part of our seasonal farm activities. The project connects what we grow in the field with what eventually reaches the kitchen.",
+
+    highlights: [
+      "Made from farm-grown mustard",
+      "Cold-pressed production",
+      "Seasonal farm connection",
+    ],
+  },
+  {
+    id: 3,
     slug: "chicken-eggs",
     name: "Chicken Eggs",
     category: "Eggs",
@@ -68,7 +99,7 @@ const products = [
   },
 
   {
-    id: 3,
+    id: 4,
     slug: "harivanga-mangoes",
     name: "Harivanga Mangoes",
     category: "Fruits",
@@ -99,7 +130,7 @@ const products = [
   },
 
   {
-    id: 4,
+    id: 5,
     slug: "farm-raised-goat-meat",
     name: "Farm-Raised Goat Meat",
     category: "Meat",
@@ -130,7 +161,7 @@ const products = [
   },
 
   {
-    id: 5,
+    id: 6,
     slug: "quail-meat",
     name: "Quail Meat",
     category: "Meat",
@@ -161,7 +192,7 @@ const products = [
   },
 
   {
-    id: 6,
+    id: 7,
     slug: "quail-eggs",
     name: "Quail Eggs",
     category: "Eggs",

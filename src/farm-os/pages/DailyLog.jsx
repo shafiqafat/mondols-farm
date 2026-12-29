@@ -20,6 +20,35 @@ import { Input } from "@/components/ui/input";
 // Kept local so this page does not depend on an eventDefinitions module
 // that may not exist in every FarmOS checkout.
 const EXTRA_ACTIVITY_DEFS = {
+  addition: {
+    label: "Addition (born / purchased)",
+    eventType: "addition",
+    fields: [
+      {
+        key: "quantity",
+        label: "Quantity to add",
+        type: "number",
+        required: true,
+        placeholder: "e.g. 25",
+      },
+      {
+        key: "source",
+        label: "Source",
+        type: "select",
+        required: true,
+        options: [
+          { value: "born", label: "Born on farm" },
+          { value: "purchased", label: "Purchased" },
+        ],
+      },
+      {
+        key: "notes",
+        label: "Notes",
+        type: "text",
+        placeholder: "Optional details",
+      },
+    ],
+  },
   treatment: {
     label: "Medicine / Treatment",
     eventType: "treatment",
@@ -298,6 +327,16 @@ function formatHistoricalPayload(event, inventoryItems) {
     return `Mortality: ${payload.quantity ?? payload.count ?? 0}${
       payload.reason ? ` · ${payload.reason}` : ""
     }`;
+  }
+
+  if (type === "addition") {
+    const sourceLabel =
+      payload.source === "born"
+        ? "Born on farm"
+        : payload.source === "purchased"
+          ? "Purchased"
+          : "Added";
+    return `${sourceLabel}: +${payload.quantity ?? 0}${payload.notes ? ` · ${payload.notes}` : ""}`;
   }
 
   if (type === "harvest") {
@@ -601,6 +640,12 @@ function DailyLog() {
       } else if (event.type === "mortality") {
         current.mortality = payload.quantity ?? payload.count ?? "";
         activityKeys.push("mortality");
+      } else if (event.type === "addition") {
+        for (const field of EXTRA_ACTIVITY_DEFS.addition.fields) {
+          current[customActivityValueKey("addition", field.key)] =
+            payload[field.key] ?? "";
+        }
+        activityKeys.push("addition");
       } else if (event.type === "treatment") {
         const key =
           payload.activity_kind === "vaccination" ? "vaccination" : "treatment";
@@ -871,6 +916,21 @@ function DailyLog() {
                 `${field.label} is required for ${entity.label}.`,
               );
             }
+            if (activityKey === "addition" && field.key === "quantity") {
+              const raw =
+                values[customActivityValueKey(activityKey, field.key)];
+              const quantity = Number(raw);
+              if (raw !== "" && (!Number.isInteger(quantity) || quantity < 1)) {
+                inputValidationErrors.push(
+                  `Addition quantity for ${entity.label} must be a whole number of at least 1.`,
+                );
+              }
+            }
+          }
+          if (activityKey === "addition" && entity.tracking_mode !== "group") {
+            inputValidationErrors.push(
+              `Addition is only available for group-tracked projects (${entity.label}).`,
+            );
           }
         }
       }
@@ -1302,49 +1362,85 @@ function DailyLog() {
                                             {field.label}
                                             {field.required ? " *" : ""}
                                           </span>
-                                          <Input
-                                            type={
-                                              field.type === "number"
-                                                ? "number"
-                                                : field.type === "date"
-                                                  ? "date"
-                                                  : "text"
-                                            }
-                                            inputMode={
-                                              field.type === "number"
-                                                ? "decimal"
-                                                : undefined
-                                            }
-                                            min={
-                                              field.type === "number"
-                                                ? "0"
-                                                : undefined
-                                            }
-                                            step={
-                                              field.type === "number"
-                                                ? "any"
-                                                : undefined
-                                            }
-                                            placeholder={
-                                              field.placeholder ?? ""
-                                            }
-                                            value={
-                                              values[
-                                                customActivityValueKey(
+                                          {field.type === "select" ? (
+                                            <select
+                                              value={
+                                                values[
+                                                  customActivityValueKey(
+                                                    activityKey,
+                                                    field.key,
+                                                  )
+                                                ] ?? ""
+                                              }
+                                              onChange={(e) =>
+                                                updateCustomActivityField(
+                                                  entity.id,
                                                   activityKey,
                                                   field.key,
+                                                  e.target.value,
                                                 )
-                                              ] ?? ""
-                                            }
-                                            onChange={(e) =>
-                                              updateCustomActivityField(
-                                                entity.id,
-                                                activityKey,
-                                                field.key,
-                                                e.target.value,
-                                              )
-                                            }
-                                          />
+                                              }
+                                              className="min-h-10 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                                            >
+                                              <option value="">
+                                                Choose source…
+                                              </option>
+                                              {(field.options ?? []).map(
+                                                (option) => (
+                                                  <option
+                                                    key={option.value}
+                                                    value={option.value}
+                                                  >
+                                                    {option.label}
+                                                  </option>
+                                                ),
+                                              )}
+                                            </select>
+                                          ) : (
+                                            <Input
+                                              type={
+                                                field.type === "number"
+                                                  ? "number"
+                                                  : field.type === "date"
+                                                    ? "date"
+                                                    : "text"
+                                              }
+                                              inputMode={
+                                                field.type === "number"
+                                                  ? "decimal"
+                                                  : undefined
+                                              }
+                                              min={
+                                                field.type === "number"
+                                                  ? "0"
+                                                  : undefined
+                                              }
+                                              step={
+                                                field.type === "number"
+                                                  ? "any"
+                                                  : undefined
+                                              }
+                                              placeholder={
+                                                field.placeholder ?? ""
+                                              }
+                                              value={
+                                                values[
+                                                  customActivityValueKey(
+                                                    activityKey,
+                                                    field.key,
+                                                  )
+                                                ] ?? ""
+                                              }
+                                              onChange={(e) =>
+                                                updateCustomActivityField(
+                                                  entity.id,
+                                                  activityKey,
+                                                  field.key,
+                                                  e.target.value,
+                                                )
+                                              }
+                                            />
+                                          )}
                                         </label>
                                       ))}
                                     </div>
@@ -1805,13 +1901,20 @@ function DailyLog() {
                         : ""}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => startEditingHistorical(event)}
-                  >
-                    <Pencil className="mr-2 size-4" /> Edit activity
-                  </Button>
+                  {event.event_type === "addition" ? (
+                    <p className="text-xs text-muted-foreground sm:max-w-56 sm:text-right">
+                      Edit this Addition from its original Daily Log batch to
+                      keep stock history synchronized.
+                    </p>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => startEditingHistorical(event)}
+                    >
+                      <Pencil className="mr-2 size-4" /> Edit activity
+                    </Button>
+                  )}
                 </CardContent>
                 {editingHistorical?.event_id === event.event_id && (
                   <CardContent className="border-t border-border/60">
